@@ -1,0 +1,1528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>KarNet Solutions — Admin Console</title>
+<script type="importmap">
+{
+  "imports": {
+    "react": "https://esm.sh/react@18.3.1",
+    "react-dom/client": "https://esm.sh/react-dom@18.3.1/client",
+    "lucide-react": "https://esm.sh/lucide-react@0.383.0?external=react"
+  }
+}
+</script>
+<script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js"></script>
+<style>
+  html,body{ margin:0; padding:0; }
+  #root{ min-height:100vh; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" data-type="module" data-presets="react">
+import ReactDOM from "react-dom/client";
+import React, { useState, useMemo, useRef, useCallback } from "react";
+import {
+  LayoutDashboard, Package, Layers3, HelpCircle, Quote, Newspaper, Images,
+  Users, ClipboardList, Wifi, PhoneCall, Share2, MessageCircle, UserCircle2,
+  FileText, Search, Bell, Menu, X, ChevronDown, ChevronRight, ChevronLeft,
+  ChevronUp, Plus, Pencil, Trash2, Eye, EyeOff, Check, LogOut, Upload, Copy,
+  Filter, Grid3x3, List as ListIcon, Building2, Mail, MessageSquare,
+  AlertCircle, CheckCircle2, Clock, XCircle, ArrowUpDown, Facebook, Instagram,
+  Linkedin, Youtube, KeyRound, Save, RefreshCw, TrendingUp, MapPin, Phone as PhoneIcon,
+  MoreVertical, ImagePlus, FileEdit, Sparkles
+} from "lucide-react";
+
+/* ============================================================================
+   KARNET SOLUTIONS — ADMIN DASHBOARD
+   Single-file interactive prototype. In production this file's sections map
+   to: /components/{Sidebar,Topbar,StatCard,DataTable,Modal,...}.tsx,
+   /features/{products,solutions,enquiries,...}/*.tsx, /lib/api/*.ts
+   All data below is MOCK DATA for the frontend prototype only.
+============================================================================ */
+
+/* ---------------------------- Design tokens ---------------------------- */
+const Tokens = () => (
+  <style>{`
+    @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+    :root{
+      --bg:#F5F7FA; --surface:#FFFFFF; --surface-alt:#EEF2F6; --border:#E1E6ED;
+      --ink:#101828; --ink-soft:#475467; --muted:#94A0B2;
+      --primary:#123A63; --primary-soft:#1E5288; --primary-tint:#EAF1F8;
+      --accent:#BD812A; --accent-tint:#FBF1DF;
+      --success:#12805C; --success-tint:#E5F6EE;
+      --warning:#B4790A; --warning-tint:#FCF1DC;
+      --danger:#C1352B; --danger-tint:#FBEAE8;
+      --info:#2463A8; --info-tint:#E8F1FA;
+      --ring: 0 0 0 3px rgba(18,58,99,0.15);
+    }
+    .kn-root *{ box-sizing:border-box; }
+    .kn-root{ font-family:'Inter',sans-serif; color:var(--ink); background:var(--bg); }
+    .kn-display{ font-family:'Space Grotesk',sans-serif; }
+    .kn-mono{ font-family:'JetBrains Mono',monospace; }
+    .kn-scroll::-webkit-scrollbar{ width:6px; height:6px; }
+    .kn-scroll::-webkit-scrollbar-thumb{ background:#D3DAE3; border-radius:99px; }
+    .kn-input{ width:100%; border:1px solid var(--border); border-radius:8px; padding:8px 12px; font-size:13.5px; background:#fff; outline:none; transition:box-shadow .15s,border-color .15s; color:var(--ink); }
+    .kn-input:focus{ border-color:var(--primary-soft); box-shadow:var(--ring); }
+    .kn-btn{ display:inline-flex; align-items:center; gap:6px; font-size:13.5px; font-weight:600; border-radius:8px; padding:8px 14px; cursor:pointer; transition:.15s; border:1px solid transparent; white-space:nowrap; }
+    .kn-btn:active{ transform:translateY(1px); }
+    .kn-btn-primary{ background:var(--primary); color:#fff; }
+    .kn-btn-primary:hover{ background:var(--primary-soft); }
+    .kn-btn-outline{ background:#fff; border-color:var(--border); color:var(--ink-soft); }
+    .kn-btn-outline:hover{ background:var(--surface-alt); }
+    .kn-btn-danger{ background:var(--danger-tint); color:var(--danger); }
+    .kn-btn-danger:hover{ background:#F6D9D6; }
+    .kn-btn-ghost{ background:transparent; color:var(--ink-soft); }
+    .kn-btn-ghost:hover{ background:var(--surface-alt); }
+    .kn-card{ background:var(--surface); border:1px solid var(--border); border-radius:14px; }
+    .kn-fade-in{ animation:knFade .18s ease-out; }
+    @keyframes knFade{ from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:translateY(0);} }
+    @media (prefers-reduced-motion: reduce){ .kn-fade-in{ animation:none; } }
+    .kn-focus:focus-visible{ outline:2px solid var(--primary-soft); outline-offset:2px; }
+  `}</style>
+);
+
+/* ------------------------------ Signature -------------------------------
+   "Signal bars" mark — echoes KarNet's connectivity/network identity
+   (broadband signal + Kanban workflow columns). Used as brand mark,
+   loading state and micro sparkline across the dashboard. */
+const SignalMark = ({ size = 22, color = "currentColor", active = 4 }) => {
+  const heights = [6, 10, 14, 18];
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      {heights.map((h, i) => (
+        <rect key={i} x={2 + i * 5.5} y={20 - h} width={3.4} height={h} rx={1}
+          fill={i < active ? color : "var(--border)"} />
+      ))}
+    </svg>
+  );
+};
+
+/* --------------------------------- Icons map for nav --------------------------------- */
+const NAV = [
+  { type: "single", key: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { type: "group", label: "Content Management", items: [
+    { key: "products", label: "Products", icon: Package },
+    { key: "solutions", label: "Solutions", icon: Layers3 },
+    { key: "faqs", label: "FAQs", icon: HelpCircle },
+    { key: "testimonials", label: "Testimonials", icon: Quote },
+    { key: "blog", label: "Blog / Resources", icon: Newspaper },
+    { key: "content", label: "Website Content", icon: FileText },
+    { key: "media", label: "Media Library", icon: Images },
+  ]},
+  { type: "group", label: "Customer Management", items: [
+    { key: "enquiries", label: "Enquiries", icon: Users },
+    { key: "demos", label: "Demo Requests", icon: ClipboardList },
+    { key: "broadband", label: "Broadband Requests", icon: Wifi },
+  ]},
+  { type: "group", label: "Settings", items: [
+    { key: "contact", label: "Contact Information", icon: PhoneCall },
+    { key: "social", label: "Social Media", icon: Share2 },
+    { key: "whatsapp", label: "WhatsApp Settings", icon: MessageCircle },
+    { key: "profile", label: "Admin Profile", icon: UserCircle2 },
+  ]},
+];
+const PAGE_TITLES = {
+  dashboard: "Dashboard", products: "Products", solutions: "Solutions", faqs: "FAQs",
+  testimonials: "Testimonials", blog: "Blog / Resources", content: "Website Content",
+  media: "Media Library", enquiries: "Enquiries", demos: "Demo Requests",
+  broadband: "Broadband Requests", contact: "Contact Information", social: "Social Media",
+  whatsapp: "WhatsApp Settings", profile: "Admin Profile",
+};
+
+/* ------------------------------- Mock data ------------------------------- */
+const uid = (() => { let n = 1000; return () => String(n++); })();
+
+const INITIAL_PRODUCTS = [
+  { id: uid(), name: "Fibre OS", category: "ERP & Billing Platform",
+    shortDescription: "Complete ERP platform for Indian SMEs with automated billing and inventory.",
+    fullDescription: "Fibre OS brings billing, multi-branch inventory, GST-ready invoicing and lead tracking into one workspace built for how Indian SMEs actually operate.",
+    features: ["Automated billing", "Multi-branch inventory", "GST-ready invoicing", "Lead tracking"],
+    benefits: ["Cuts monthly closing time", "Reduces billing errors", "One view across branches"],
+    targetAudience: "SMEs, distributors and multi-branch retailers",
+    image: "https://picsum.photos/seed/fibreos/400/260", ctaText: "Learn More",
+    ctaLink: "/products/fibre-os", status: "Published" },
+  { id: uid(), name: "KANBAN360", category: "Workforce & Workflow Automation",
+    shortDescription: "Digital workforce operations — attendance, tasks and field teams in real time.",
+    fullDescription: "KANBAN360 gives operations teams a live view of field staff: GPS attendance, task boards, and workflow automation replacing paper registers and spreadsheets.",
+    features: ["GPS attendance", "Task management", "Field ops tracking"],
+    benefits: ["Visibility into field teams", "Faster task turnaround", "Fewer manual registers"],
+    targetAudience: "Field service teams, logistics and facilities operators",
+    image: "https://picsum.photos/seed/kanban360/400/260", ctaText: "Learn More",
+    ctaLink: "/products/kanban-360", status: "Published" },
+];
+
+const INITIAL_SOLUTIONS = [
+  { id: uid(), name: "Enterprise Software", category: "Enterprise Software",
+    shortDescription: "Core software backbone for growing Indian enterprises.",
+    detailedDescription: "A modular enterprise software layer that connects billing, workforce and lead data across teams.",
+    benefits: ["Single source of truth", "Modular rollout"], features: ["Role-based access", "Audit trails"],
+    image: "https://picsum.photos/seed/sol1/400/260", ctaText: "Explore", ctaLink: "/solutions/enterprise-software", status: "Published" },
+  { id: uid(), name: "ERP & Billing", category: "ERP & Billing",
+    shortDescription: "Billing and resource planning built for Indian compliance.",
+    detailedDescription: "Combines GST-ready billing with inventory and resource planning for multi-branch operations.",
+    benefits: ["Compliance-ready", "Faster reconciliation"], features: ["GST invoicing", "Branch-wise reporting"],
+    image: "https://picsum.photos/seed/sol2/400/260", ctaText: "Explore", ctaLink: "/solutions/erp-billing", status: "Published" },
+  { id: uid(), name: "Workforce & Workflow Automation", category: "Workforce & Workflow Automation",
+    shortDescription: "Automate field operations and task tracking.",
+    detailedDescription: "Structured workflows for field and desk teams, with live status and accountability.",
+    benefits: ["Less manual follow-up", "Clear ownership"], features: ["Task boards", "Attendance tracking"],
+    image: "https://picsum.photos/seed/sol3/400/260", ctaText: "Explore", ctaLink: "/solutions/workforce-automation", status: "Published" },
+  { id: uid(), name: "AI-Powered Lead Management", category: "AI-Powered Lead Management",
+    shortDescription: "Route and qualify leads automatically.",
+    detailedDescription: "AI-assisted lead scoring and routing so sales teams follow up on the right enquiries first.",
+    benefits: ["Faster first response", "Better lead quality"], features: ["Auto-routing", "Scoring"],
+    image: "https://picsum.photos/seed/sol4/400/260", ctaText: "Explore", ctaLink: "/solutions/ai-lead-management", status: "Draft" },
+  { id: uid(), name: "NGO Digital Transformation", category: "NGO Digital Transformation",
+    shortDescription: "Digital tools for donation and member management.",
+    detailedDescription: "Purpose-built for NGOs: donation tracking, certification workflows and member portals.",
+    benefits: ["Transparent reporting", "Less paperwork"], features: ["Donation tracking", "Member portal"],
+    image: "https://picsum.photos/seed/sol5/400/260", ctaText: "Explore", ctaLink: "/solutions/ngo-transformation", status: "Published" },
+  { id: uid(), name: "Business Internet & Connectivity", category: "Business Internet & Connectivity",
+    shortDescription: "Reliable connectivity for growing businesses.",
+    detailedDescription: "Business-grade connectivity and support, backing every other KarNet solution.",
+    benefits: ["Dedicated support", "Business-grade uptime"], features: ["Priority support", "Local presence"],
+    image: "https://picsum.photos/seed/sol6/400/260", ctaText: "Explore", ctaLink: "/solutions/connectivity", status: "Published" },
+];
+
+const NAMES = ["Ramesh Gowda","Ananya Reddy","Suresh Kumar","Priya Nair","Vikram Shetty","Lakshmi Iyer","Manoj Patil","Divya Rao","Arjun Menon","Kavya Bhat","Naveen Achar","Sowmya Hegde"];
+const COMPANIES = ["Sri Lakshmi Traders","Nandi Textiles","Greenfield Foods","Tumkur Logistics","Bhoomi NGO Trust","Vishwa Retailers","Sapthagiri Enterprises","Karnataka Agro Mills","Prakash Electronics","Sunrise Distributors"];
+const PRODUCTS_SOLUTIONS = ["Fibre OS","KANBAN360","ERP & Billing","AI-Powered Lead Management","NGO Digital Transformation","Business Internet & Connectivity"];
+
+const randDate = (daysBack) => {
+  const d = new Date(); d.setDate(d.getDate() - Math.floor(Math.random() * daysBack));
+  return d.toISOString().slice(0, 10);
+};
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+const ENQUIRY_STATUSES = ["New", "Contacted", "In Progress", "Converted", "Closed"];
+const INITIAL_ENQUIRIES = Array.from({ length: 9 }).map((_, i) => ({
+  id: uid(), customerName: pick(NAMES), company: pick(COMPANIES),
+  phone: "98" + Math.floor(10000000 + Math.random() * 89999999),
+  email: `enquiry${i + 1}@example.com`, interestedIn: pick(PRODUCTS_SOLUTIONS),
+  date: randDate(30), status: pick(ENQUIRY_STATUSES),
+  notes: i % 3 === 0 ? [{ text: "Called, follow up next week.", date: randDate(10) }] : [],
+}));
+
+const DEMO_STATUSES = ["New", "Contacted", "Scheduled", "Completed", "Cancelled"];
+const INITIAL_DEMOS = Array.from({ length: 7 }).map((_, i) => ({
+  id: uid(), name: pick(NAMES), company: pick(COMPANIES),
+  email: `demo${i + 1}@example.com`, phone: "97" + Math.floor(10000000 + Math.random() * 89999999),
+  productOrSolution: pick(PRODUCTS_SOLUTIONS),
+  message: "Would like a walkthrough for our team before deciding.",
+  date: randDate(20), status: pick(DEMO_STATUSES),
+}));
+
+const BROADBAND_STATUSES = ["New", "Contacted", "Verification", "Installation Pending", "Completed", "Not Available"];
+const INITIAL_BROADBAND = Array.from({ length: 6 }).map((_, i) => ({
+  id: uid(), customerName: pick(NAMES), phone: "96" + Math.floor(10000000 + Math.random() * 89999999),
+  email: `broadband${i + 1}@example.com`, location: pick(["Tumakuru City","Siragate","Ashoka Road","B H Road","Kunigal Road","Gubbi"]),
+  businessName: pick(COMPANIES), requirement: "Dedicated business connection for office use.",
+  date: randDate(15), status: pick(BROADBAND_STATUSES),
+}));
+
+const INITIAL_FAQS = [
+  { id: uid(), question: "What does KarNet Solutions do?", answer: "KarNet builds enterprise software for Indian businesses and NGOs, including ERP, workforce automation and connectivity.", category: "General", status: "Published", order: 1 },
+  { id: uid(), question: "Is Fibre OS suitable for multi-branch businesses?", answer: "Yes, Fibre OS supports multi-branch inventory and billing from a single account.", category: "Products", status: "Published", order: 2 },
+  { id: uid(), question: "Can NGOs get 80G-ready reporting?", answer: "Our NGO tools are built to support 80G-related documentation workflows.", category: "NGO", status: "Published", order: 3 },
+  { id: uid(), question: "How do I request a demo?", answer: "Use the Request Demo button on the website or contact our sales team directly.", category: "General", status: "Draft", order: 4 },
+];
+
+const INITIAL_TESTIMONIALS = [
+  { id: uid(), customerName: "Ramesh Gowda", company: "Sri Lakshmi Traders", testimonial: "Fibre OS cut our monthly billing work by half.", profileImage: "https://picsum.photos/seed/t1/100/100", status: "Published" },
+  { id: uid(), customerName: "Ananya Reddy", company: "Bhoomi NGO Trust", testimonial: "Donation tracking finally feels organised.", profileImage: "https://picsum.photos/seed/t2/100/100", status: "Published" },
+  { id: uid(), customerName: "Vikram Shetty", company: "Tumkur Logistics", testimonial: "KANBAN360 gave us visibility into field teams we never had.", profileImage: "https://picsum.photos/seed/t3/100/100", status: "Draft" },
+];
+
+const INITIAL_BLOG = [
+  { id: uid(), title: "5 Signs Your Business Has Outgrown Spreadsheets", category: "Case Study", author: "KarNet Team", featuredImage: "https://picsum.photos/seed/b1/400/240", content: "Spreadsheets work until they don't...", seoTitle: "Outgrown Spreadsheets? Signs & Fixes", seoDescription: "Signs your SME needs an ERP system instead of spreadsheets.", status: "Published", publishDate: randDate(40) },
+  { id: uid(), title: "GST Billing Checklist for SMEs", category: "Guide", author: "KarNet Team", featuredImage: "https://picsum.photos/seed/b2/400/240", content: "A practical checklist for GST-ready billing...", seoTitle: "GST Billing Checklist", seoDescription: "A step-by-step GST billing checklist for Indian SMEs.", status: "Published", publishDate: randDate(20) },
+  { id: uid(), title: "Digital Transformation for NGOs: Where to Start", category: "Article", author: "KarNet Team", featuredImage: "https://picsum.photos/seed/b3/400/240", content: "Digital transformation for NGOs begins with...", seoTitle: "NGO Digital Transformation Guide", seoDescription: "Where NGOs should start their digital transformation journey.", status: "Scheduled", publishDate: randDate(-7) },
+  { id: uid(), title: "Field Team Attendance Without the Paperwork", category: "Technology Update", author: "KarNet Team", featuredImage: "https://picsum.photos/seed/b4/400/240", content: "GPS attendance removes manual registers...", seoTitle: "Field Attendance Automation", seoDescription: "How GPS attendance replaces paper registers for field teams.", status: "Draft", publishDate: "" },
+];
+
+const INITIAL_MEDIA = Array.from({ length: 10 }).map((_, i) => ({
+  id: uid(), url: `https://picsum.photos/seed/media${i + 1}/300/300`,
+  fileName: `karnet-asset-${i + 1}.jpg`, uploadDate: randDate(60),
+  fileType: "image/jpeg",
+}));
+
+const INITIAL_NOTIFICATIONS = [
+  { id: uid(), type: "enquiry", message: "New enquiry received from Ramesh Gowda", time: "10 min ago", read: false },
+  { id: uid(), type: "demo", message: "New demo request for KANBAN360", time: "1 hr ago", read: false },
+  { id: uid(), type: "broadband", message: "Broadband request received — Tumakuru City", time: "3 hrs ago", read: false },
+  { id: uid(), type: "product", message: "Fibre OS description updated", time: "Yesterday", read: true },
+  { id: uid(), type: "blog", message: "\"GST Billing Checklist for SMEs\" published", time: "2 days ago", read: true },
+];
+
+/* ------------------------------ Small helpers ------------------------------ */
+const STATUS_TONE = {
+  New: "info", Contacted: "warning", "In Progress": "accent", Converted: "success", Closed: "muted",
+  Scheduled: "accent", Completed: "success", Cancelled: "danger", Verification: "accent",
+  "Installation Pending": "warning", "Not Available": "danger",
+  Published: "success", Draft: "muted",
+};
+const TONE_STYLE = {
+  info: { bg: "var(--info-tint)", fg: "var(--info)" },
+  warning: { bg: "var(--warning-tint)", fg: "var(--warning)" },
+  accent: { bg: "var(--accent-tint)", fg: "var(--accent)" },
+  success: { bg: "var(--success-tint)", fg: "var(--success)" },
+  danger: { bg: "var(--danger-tint)", fg: "var(--danger)" },
+  muted: { bg: "var(--surface-alt)", fg: "var(--ink-soft)" },
+};
+const StatusBadge = ({ status }) => {
+  const tone = TONE_STYLE[STATUS_TONE[status] || "muted"];
+  return (
+    <span className="kn-mono" style={{
+      background: tone.bg, color: tone.fg, fontSize: 11.5, fontWeight: 600,
+      padding: "3px 9px", borderRadius: 999, letterSpacing: .2, whiteSpace: "nowrap",
+    }}>{status}</span>
+  );
+};
+
+const IconBtn = ({ icon: Icon, onClick, title, tone = "ink-soft", size = 15 }) => (
+  <button onClick={onClick} title={title} className="kn-focus"
+    style={{ width: 30, height: 30, display: "grid", placeItems: "center", borderRadius: 8, border: "1px solid var(--border)", background: "#fff", color: `var(--${tone})`, cursor: "pointer" }}
+    onMouseEnter={e => e.currentTarget.style.background = "var(--surface-alt)"}
+    onMouseLeave={e => e.currentTarget.style.background = "#fff"}>
+    <Icon size={size} />
+  </button>
+);
+
+/* --------------------------------- Toasts --------------------------------- */
+const ToastStack = ({ toasts }) => (
+  <div style={{ position: "fixed", top: 16, right: 16, zIndex: 200, display: "flex", flexDirection: "column", gap: 8, width: 300, maxWidth: "90vw" }}>
+    {toasts.map(t => (
+      <div key={t.id} className="kn-fade-in kn-card" style={{
+        padding: "10px 12px", display: "flex", gap: 8, alignItems: "flex-start",
+        borderLeft: `3px solid var(--${t.type === "error" ? "danger" : t.type === "warn" ? "warning" : "success"})`,
+        boxShadow: "0 8px 24px rgba(16,24,40,0.08)",
+      }}>
+        {t.type === "error" ? <XCircle size={16} color="var(--danger)" /> : <CheckCircle2 size={16} color="var(--success)" />}
+        <span style={{ fontSize: 13, color: "var(--ink)" }}>{t.message}</span>
+      </div>
+    ))}
+  </div>
+);
+
+/* --------------------------------- Modal --------------------------------- */
+const Modal = ({ open, onClose, title, children, footer, width = 560 }) => {
+  if (!open) return null;
+  return (
+    <div style={{ position: "fixed", inset: 0, zIndex: 150, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "5vh 16px", overflowY: "auto" }}>
+      <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(16,24,40,0.45)" }} />
+      <div className="kn-card kn-fade-in kn-scroll" style={{ position: "relative", width: "100%", maxWidth: width, maxHeight: "90vh", overflowY: "auto", boxShadow: "0 20px 60px rgba(16,24,40,0.25)" }}>
+        <div style={{ position: "sticky", top: 0, background: "var(--surface)", padding: "16px 20px", borderBottom: "1px solid var(--border)", display: "flex", alignItems: "center", justifyContent: "space-between", zIndex: 2 }}>
+          <h3 className="kn-display" style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>{title}</h3>
+          <button onClick={onClose} className="kn-focus" style={{ background: "none", border: "none", cursor: "pointer", color: "var(--muted)" }}><X size={18} /></button>
+        </div>
+        <div style={{ padding: 20 }}>{children}</div>
+        {footer && <div style={{ padding: "14px 20px", borderTop: "1px solid var(--border)", display: "flex", justifyContent: "flex-end", gap: 8 }}>{footer}</div>}
+      </div>
+    </div>
+  );
+};
+
+const ConfirmDialog = ({ open, onClose, onConfirm, title, message, confirmLabel = "Delete" }) => (
+  <Modal open={open} onClose={onClose} title={title} width={420}
+    footer={<>
+      <button className="kn-btn kn-btn-outline" onClick={onClose}>Cancel</button>
+      <button className="kn-btn kn-btn-danger" onClick={onConfirm}>{confirmLabel}</button>
+    </>}>
+    <p style={{ fontSize: 13.5, color: "var(--ink-soft)", margin: 0 }}>{message}</p>
+  </Modal>
+);
+
+/* --------------------------------- Field --------------------------------- */
+const Field = ({ label, children, hint, span }) => (
+  <div style={{ gridColumn: span ? "1 / -1" : "auto", marginBottom: 14 }}>
+    <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--ink-soft)", marginBottom: 5 }}>{label}</label>
+    {children}
+    {hint && <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 4 }}>{hint}</div>}
+  </div>
+);
+const TwoCol = ({ children }) => <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0 14px" }}>{children}</div>;
+
+/* ------------------------------ Empty state ------------------------------ */
+const EmptyState = ({ icon: Icon = Search, title, message }) => (
+  <div style={{ textAlign: "center", padding: "48px 16px", color: "var(--muted)" }}>
+    <Icon size={30} style={{ marginBottom: 10, opacity: .6 }} />
+    <div style={{ fontSize: 14, fontWeight: 600, color: "var(--ink-soft)" }}>{title}</div>
+    {message && <div style={{ fontSize: 12.5, marginTop: 4 }}>{message}</div>}
+  </div>
+);
+
+/* ================================ LOGIN ================================ */
+const LoginScreen = ({ onLogin, pushToast }) => {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPw, setShowPw] = useState(false);
+  const [remember, setRemember] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [loading, setLoading] = useState(false);
+
+  const validate = () => {
+    const e = {};
+    if (!email.trim()) e.email = "Email is required.";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) e.email = "Enter a valid email address.";
+    if (!password) e.password = "Password is required.";
+    else if (password.length < 6) e.password = "Password must be at least 6 characters.";
+    setErrors(e);
+    return Object.keys(e).length === 0;
+  };
+
+  const submit = (ev) => {
+    if (ev && ev.preventDefault) ev.preventDefault();
+    if (!validate()) return;
+    setLoading(true);
+    // Mock authentication — replace with a real auth API call in production.
+    setTimeout(() => {
+      setLoading(false);
+      onLogin({ name: "Admin User", email });
+    }, 600);
+  };
+
+  return (
+    <div className="kn-root" style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, background: "linear-gradient(160deg,#0F2C4C 0%,#123A63 55%,#1E5288 100%)" }}>
+      <Tokens />
+      <div style={{ width: "100%", maxWidth: 400 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, justifyContent: "center", marginBottom: 26 }}>
+          <div style={{ width: 42, height: 42, borderRadius: 10, background: "rgba(255,255,255,0.12)", display: "grid", placeItems: "center" }}>
+            <SignalMark size={22} color="#F2C879" />
+          </div>
+          <div>
+            <div className="kn-display" style={{ color: "#fff", fontWeight: 700, fontSize: 18, lineHeight: 1 }}>KarNet Solutions</div>
+            <div style={{ color: "rgba(255,255,255,0.65)", fontSize: 11.5, letterSpacing: .4 }}>ADMIN CONSOLE</div>
+          </div>
+        </div>
+
+        <div className="kn-card kn-fade-in" style={{ padding: 26, boxShadow: "0 24px 60px rgba(0,0,0,0.25)" }}>
+          <h1 className="kn-display" style={{ fontSize: 19, fontWeight: 700, margin: "0 0 4px" }}>Sign in</h1>
+          <p style={{ fontSize: 12.5, color: "var(--muted)", margin: "0 0 20px" }}>Authorized KarNet staff only.</p>
+
+          <Field label="Email or username">
+            <input className="kn-input" style={errors.email ? { borderColor: "var(--danger)" } : {}} type="text"
+              value={email} onChange={e => setEmail(e.target.value)} onKeyDown={e => e.key === "Enter" && submit(e)}
+              placeholder="you@karnet.co.in" autoComplete="username" />
+            {errors.email && <div style={{ color: "var(--danger)", fontSize: 11.5, marginTop: 4 }}>{errors.email}</div>}
+          </Field>
+
+          <Field label="Password">
+            <div style={{ position: "relative" }}>
+              <input className="kn-input" style={{ paddingRight: 38, ...(errors.password ? { borderColor: "var(--danger)" } : {}) }}
+                type={showPw ? "text" : "password"} value={password} onChange={e => setPassword(e.target.value)}
+                onKeyDown={e => e.key === "Enter" && submit(e)}
+                placeholder="••••••••" autoComplete="current-password" />
+              <button type="button" onClick={() => setShowPw(s => !s)}
+                style={{ position: "absolute", right: 8, top: "50%", transform: "translateY(-50%)", background: "none", border: "none", cursor: "pointer", color: "var(--muted)" }}>
+                {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
+            {errors.password && <div style={{ color: "var(--danger)", fontSize: 11.5, marginTop: 4 }}>{errors.password}</div>}
+          </Field>
+
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", margin: "2px 0 18px" }}>
+            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, color: "var(--ink-soft)", cursor: "pointer" }}>
+              <input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} />
+              Remember me
+            </label>
+            <button type="button" onClick={() => pushToast("A password reset link would be sent (demo).", "success")}
+              style={{ background: "none", border: "none", color: "var(--primary-soft)", fontSize: 12.5, fontWeight: 600, cursor: "pointer" }}>
+              Forgot password?
+            </button>
+          </div>
+
+          <button type="button" onClick={submit} className="kn-btn kn-btn-primary" style={{ width: "100%", justifyContent: "center", padding: "10px 0" }} disabled={loading}>
+            {loading ? "Signing in…" : "Sign in"}
+          </button>
+
+          <div style={{ marginTop: 16, padding: 10, background: "var(--surface-alt)", borderRadius: 8, fontSize: 11.5, color: "var(--muted)", lineHeight: 1.5 }}>
+            Prototype access — enter any valid email and a password of 6+ characters. No real credentials are stored in this frontend; production login will call a secure backend authentication service.
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/* ================================ SIDEBAR ================================ */
+const Sidebar = ({ view, setView, collapsed, mobileOpen, closeMobile }) => {
+  const width = collapsed ? 76 : 240;
+  const content = (
+    <div className="kn-scroll" style={{
+      width, minWidth: width, height: "100%", background: "var(--primary)", color: "#fff",
+      display: "flex", flexDirection: "column", transition: "width .18s ease", overflowY: "auto", overflowX: "hidden",
+    }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "18px 16px", borderBottom: "1px solid rgba(255,255,255,0.1)" }}>
+        <div style={{ width: 32, height: 32, borderRadius: 8, background: "rgba(255,255,255,0.12)", display: "grid", placeItems: "center", flexShrink: 0 }}>
+          <SignalMark size={18} color="#F2C879" />
+        </div>
+        {!collapsed && <div className="kn-display" style={{ fontWeight: 700, fontSize: 14.5, whiteSpace: "nowrap" }}>KarNet Admin</div>}
+        <button onClick={closeMobile} className="kn-focus" style={{ marginLeft: "auto", background: "none", border: "none", color: "#fff", cursor: "pointer", display: mobileOpen ? "block" : "none" }}>
+          <X size={18} />
+        </button>
+      </div>
+
+      <nav style={{ padding: "12px 10px", flex: 1 }}>
+        {NAV.map((entry, idx) => entry.type === "single" ? (
+          <NavItem key={entry.key} item={entry} active={view === entry.key} collapsed={collapsed} onClick={() => setView(entry.key)} />
+        ) : (
+          <div key={idx} style={{ marginTop: idx === 0 ? 0 : 18 }}>
+            {!collapsed && <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: .6, color: "rgba(255,255,255,0.45)", padding: "0 10px", marginBottom: 6, textTransform: "uppercase" }}>{entry.label}</div>}
+            {entry.items.map(item => (
+              <NavItem key={item.key} item={item} active={view === item.key} collapsed={collapsed} onClick={() => setView(item.key)} />
+            ))}
+          </div>
+        ))}
+      </nav>
+
+      {!collapsed && (
+        <div style={{ padding: 14, borderTop: "1px solid rgba(255,255,255,0.1)", fontSize: 10.5, color: "rgba(255,255,255,0.4)" }}>
+          KarNet Solutions OPC Pvt. Ltd.<br />Tumakuru, Karnataka
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <>
+      <div className="kn-scroll" style={{ display: mobileOpen ? "none" : "block" }}>
+        <div className="hide-mobile" style={{ height: "100%" }}>{content}</div>
+      </div>
+      {mobileOpen && (
+        <div style={{ position: "fixed", inset: 0, zIndex: 120 }}>
+          <div onClick={closeMobile} style={{ position: "fixed", inset: 0, background: "rgba(16,24,40,0.5)" }} />
+          <div style={{ position: "fixed", top: 0, bottom: 0, left: 0 }} className="kn-fade-in">{content}</div>
+        </div>
+      )}
+    </>
+  );
+};
+
+const NavItem = ({ item, active, collapsed, onClick }) => {
+  const Icon = item.icon;
+  return (
+    <button onClick={onClick} className="kn-focus" title={collapsed ? item.label : undefined}
+      style={{
+        display: "flex", alignItems: "center", gap: 10, width: "100%", padding: collapsed ? "10px" : "9px 10px",
+        justifyContent: collapsed ? "center" : "flex-start", borderRadius: 8, marginBottom: 2, border: "none", cursor: "pointer",
+        background: active ? "rgba(255,255,255,0.14)" : "transparent", color: active ? "#fff" : "rgba(255,255,255,0.72)",
+        fontSize: 13, fontWeight: 500, position: "relative", textAlign: "left",
+      }}
+      onMouseEnter={e => { if (!active) e.currentTarget.style.background = "rgba(255,255,255,0.07)"; }}
+      onMouseLeave={e => { if (!active) e.currentTarget.style.background = "transparent"; }}>
+      {active && <span style={{ position: "absolute", left: -10, top: "50%", transform: "translateY(-50%)", width: 3, height: 18, borderRadius: 3, background: "#F2C879" }} />}
+      <Icon size={16} style={{ flexShrink: 0 }} />
+      {!collapsed && <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.label}</span>}
+    </button>
+  );
+};
+
+/* ================================= TOPBAR ================================= */
+const Topbar = ({ title, onMenuClick, onToggleCollapse, collapsed, notifications, setNotifications, admin }) => {
+  const [notifOpen, setNotifOpen] = useState(false);
+  const unread = notifications.filter(n => !n.read).length;
+
+  const iconFor = (type) => ({ enquiry: Users, demo: ClipboardList, broadband: Wifi, product: Package, blog: Newspaper }[type] || Bell);
+
+  return (
+    <div style={{ position: "sticky", top: 0, zIndex: 40, background: "var(--surface)", borderBottom: "1px solid var(--border)", padding: "12px 18px", display: "flex", alignItems: "center", gap: 12 }}>
+      <button onClick={onMenuClick} className="kn-focus show-mobile" style={{ background: "none", border: "none", cursor: "pointer", color: "var(--ink-soft)" }}>
+        <Menu size={20} />
+      </button>
+      <button onClick={onToggleCollapse} className="kn-focus hide-mobile-inline" style={{ background: "none", border: "1px solid var(--border)", borderRadius: 8, width: 32, height: 32, display: "grid", placeItems: "center", cursor: "pointer", color: "var(--ink-soft)" }}>
+        {collapsed ? <ChevronRight size={15} /> : <ChevronLeft size={15} />}
+      </button>
+
+      <h2 className="kn-display" style={{ fontSize: 16.5, fontWeight: 700, margin: 0 }}>{title}</h2>
+
+      <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 10 }}>
+        <div style={{ position: "relative" }}>
+          <button onClick={() => setNotifOpen(o => !o)} className="kn-focus" style={{ position: "relative", background: "none", border: "1px solid var(--border)", borderRadius: 8, width: 34, height: 34, display: "grid", placeItems: "center", cursor: "pointer", color: "var(--ink-soft)" }}>
+            <Bell size={16} />
+            {unread > 0 && <span style={{ position: "absolute", top: -3, right: -3, background: "var(--danger)", color: "#fff", fontSize: 9.5, fontWeight: 700, borderRadius: 999, minWidth: 15, height: 15, display: "grid", placeItems: "center", padding: "0 3px" }}>{unread}</span>}
+          </button>
+          {notifOpen && (
+            <div className="kn-card kn-fade-in kn-scroll" style={{ position: "absolute", right: 0, top: 40, width: 300, maxHeight: 340, overflowY: "auto", boxShadow: "0 16px 40px rgba(16,24,40,0.15)", zIndex: 60 }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 14px", borderBottom: "1px solid var(--border)" }}>
+                <span style={{ fontSize: 13, fontWeight: 700 }}>Notifications</span>
+                <button onClick={() => setNotifications(ns => ns.map(n => ({ ...n, read: true })))} style={{ background: "none", border: "none", color: "var(--primary-soft)", fontSize: 11.5, fontWeight: 600, cursor: "pointer" }}>Mark all read</button>
+              </div>
+              {notifications.length === 0 ? <EmptyState title="No notifications" /> : notifications.map(n => {
+                const Icon = iconFor(n.type);
+                return (
+                  <div key={n.id} style={{ display: "flex", gap: 10, padding: "10px 14px", borderBottom: "1px solid var(--border)", background: n.read ? "transparent" : "var(--primary-tint)" }}>
+                    <Icon size={15} style={{ marginTop: 2, color: "var(--primary-soft)", flexShrink: 0 }} />
+                    <div>
+                      <div style={{ fontSize: 12.5, color: "var(--ink)" }}>{n.message}</div>
+                      <div style={{ fontSize: 10.5, color: "var(--muted)", marginTop: 2 }}>{n.time}</div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div style={{ display: "flex", alignItems: "center", gap: 8, paddingLeft: 10, borderLeft: "1px solid var(--border)" }}>
+          <div style={{ width: 30, height: 30, borderRadius: "50%", background: "var(--primary-tint)", color: "var(--primary)", display: "grid", placeItems: "center", fontWeight: 700, fontSize: 12.5 }}>
+            {admin.name.split(" ").map(w => w[0]).join("").slice(0, 2)}
+          </div>
+          <div className="hide-mobile-inline">
+            <div style={{ fontSize: 12.5, fontWeight: 600, lineHeight: 1.2 }}>{admin.name}</div>
+            <div style={{ fontSize: 10.5, color: "var(--muted)" }}>Administrator</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/* =============================== StatCard =============================== */
+const StatCard = ({ label, value, icon: Icon, tone = "primary", spark }) => (
+  <div className="kn-card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10 }}>
+    <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
+      <div>
+        <div style={{ fontSize: 11.5, color: "var(--muted)", fontWeight: 600, marginBottom: 6 }}>{label}</div>
+        <div className="kn-display" style={{ fontSize: 24, fontWeight: 700 }}>{value}</div>
+      </div>
+      <div style={{ width: 34, height: 34, borderRadius: 9, background: `var(--${tone}-tint)`, display: "grid", placeItems: "center", flexShrink: 0 }}>
+        <Icon size={16} color={`var(--${tone})`} />
+      </div>
+    </div>
+    {spark && <SignalMark size={16} color="var(--muted)" active={spark} />}
+  </div>
+);
+
+/* ================================ Dashboard ================================ */
+const Dashboard = ({ data, setView, admin }) => {
+  const { products, solutions, blog, enquiries, demos } = data;
+  const stats = [
+    { label: "Total Enquiries", value: enquiries.length, icon: Users, tone: "info", spark: 3 },
+    { label: "New Enquiries", value: enquiries.filter(e => e.status === "New").length, icon: Sparkles, tone: "accent", spark: 2 },
+    { label: "Demo Requests", value: demos.length, icon: ClipboardList, tone: "success", spark: 4 },
+    { label: "Products", value: products.length, icon: Package, tone: "primary", spark: 2 },
+    { label: "Solutions", value: solutions.length, icon: Layers3, tone: "primary", spark: 3 },
+    { label: "Blog Posts", value: blog.length, icon: Newspaper, tone: "warning", spark: 3 },
+  ];
+  const quickActions = [
+    { label: "Add Product", icon: Package, view: "products" },
+    { label: "Add Solution", icon: Layers3, view: "solutions" },
+    { label: "View Enquiries", icon: Users, view: "enquiries" },
+    { label: "Add Blog", icon: Newspaper, view: "blog" },
+    { label: "Manage FAQs", icon: HelpCircle, view: "faqs" },
+  ];
+
+  return (
+    <div className="kn-fade-in">
+      <div style={{ marginBottom: 18 }}>
+        <div className="kn-display" style={{ fontSize: 18, fontWeight: 700 }}>Welcome back, {admin.name.split(" ")[0]}</div>
+        <div style={{ fontSize: 12.5, color: "var(--muted)" }}>Here's what's happening across the KarNet website today.</div>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 12, marginBottom: 20 }}>
+        {stats.map(s => <StatCard key={s.label} {...s} />)}
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(5,1fr)", gap: 10, marginBottom: 22 }} className="quick-actions-grid">
+        {quickActions.map(qa => {
+          const Icon = qa.icon;
+          return (
+            <button key={qa.label} onClick={() => setView(qa.view)} className="kn-card kn-focus"
+              style={{ padding: "14px 10px", display: "flex", flexDirection: "column", alignItems: "center", gap: 6, cursor: "pointer", border: "1px solid var(--border)" }}
+              onMouseEnter={e => e.currentTarget.style.borderColor = "var(--primary-soft)"}
+              onMouseLeave={e => e.currentTarget.style.borderColor = "var(--border)"}>
+              <Icon size={17} color="var(--primary)" />
+              <span style={{ fontSize: 11.5, fontWeight: 600, textAlign: "center" }}>{qa.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }} className="dash-lower-grid">
+        <div className="kn-card" style={{ padding: 16 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+            <h4 className="kn-display" style={{ fontSize: 13.5, margin: 0 }}>Recent Enquiries</h4>
+            <button onClick={() => setView("enquiries")} style={{ background: "none", border: "none", color: "var(--primary-soft)", fontSize: 11.5, fontWeight: 600, cursor: "pointer" }}>View all</button>
+          </div>
+          {enquiries.slice(0, 5).map(e => (
+            <div key={e.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 0", borderBottom: "1px solid var(--border)" }}>
+              <div>
+                <div style={{ fontSize: 12.5, fontWeight: 600 }}>{e.customerName}</div>
+                <div style={{ fontSize: 11, color: "var(--muted)" }}>{e.interestedIn} · {e.date}</div>
+              </div>
+              <StatusBadge status={e.status} />
+            </div>
+          ))}
+        </div>
+
+        <div className="kn-card" style={{ padding: 16 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+            <h4 className="kn-display" style={{ fontSize: 13.5, margin: 0 }}>Recent Demo Requests</h4>
+            <button onClick={() => setView("demos")} style={{ background: "none", border: "none", color: "var(--primary-soft)", fontSize: 11.5, fontWeight: 600, cursor: "pointer" }}>View all</button>
+          </div>
+          {demos.slice(0, 5).map(d => (
+            <div key={d.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 0", borderBottom: "1px solid var(--border)" }}>
+              <div>
+                <div style={{ fontSize: 12.5, fontWeight: 600 }}>{d.name}</div>
+                <div style={{ fontSize: 11, color: "var(--muted)" }}>{d.productOrSolution} · {d.date}</div>
+              </div>
+              <StatusBadge status={d.status} />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="kn-card" style={{ padding: 16, marginTop: 14 }}>
+        <h4 className="kn-display" style={{ fontSize: 13.5, margin: "0 0 10px" }}>Recently Updated Content</h4>
+        {[...products.map(p => ({ label: p.name, type: "Product", status: p.status })),
+          ...blog.slice(0, 2).map(b => ({ label: b.title, type: "Blog", status: b.status }))]
+          .map((item, i) => (
+            <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 0", borderBottom: "1px solid var(--border)" }}>
+              <div>
+                <span style={{ fontSize: 12.5, fontWeight: 600 }}>{item.label}</span>
+                <span style={{ fontSize: 11, color: "var(--muted)", marginLeft: 8 }}>{item.type}</span>
+              </div>
+              <StatusBadge status={item.status} />
+            </div>
+          ))}
+      </div>
+    </div>
+  );
+};
+
+/* ============================== DataTable ============================== */
+/* Generic table with search + status filter + responsive card fallback. */
+const Toolbar = ({ search, setSearch, statusFilter, setStatusFilter, statusOptions, extra, onAdd, addLabel }) => (
+  <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginBottom: 14 }}>
+    <div style={{ position: "relative", flex: "1 1 220px", maxWidth: 320 }}>
+      <Search size={14} style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: "var(--muted)" }} />
+      <input className="kn-input" style={{ paddingLeft: 30 }} placeholder="Search…" value={search} onChange={e => setSearch(e.target.value)} />
+    </div>
+    {statusOptions && (
+      <select className="kn-input" style={{ maxWidth: 170 }} value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+        <option value="">All statuses</option>
+        {statusOptions.map(s => <option key={s} value={s}>{s}</option>)}
+      </select>
+    )}
+    {extra}
+    <div style={{ marginLeft: "auto" }}>
+      {onAdd && <button className="kn-btn kn-btn-primary" onClick={onAdd}><Plus size={14} />{addLabel || "Add"}</button>}
+    </div>
+  </div>
+);
+
+const DataTable = ({ columns, rows, renderActions, emptyIcon }) => (
+  <div className="kn-card" style={{ overflow: "hidden" }}>
+    {rows.length === 0 ? <EmptyState icon={emptyIcon} title="Nothing here yet" message="Try adjusting your search or filters." /> : (
+      <>
+        <div className="hide-mobile" style={{ overflowX: "auto" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12.5 }}>
+            <thead>
+              <tr style={{ background: "var(--surface-alt)" }}>
+                {columns.map(c => <th key={c.key} style={{ textAlign: "left", padding: "10px 14px", fontWeight: 700, color: "var(--ink-soft)", fontSize: 11, textTransform: "uppercase", letterSpacing: .3, whiteSpace: "nowrap" }}>{c.label}</th>)}
+                {renderActions && <th style={{ padding: "10px 14px" }} />}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, i) => (
+                <tr key={row.id} style={{ borderTop: "1px solid var(--border)" }}
+                  onMouseEnter={e => e.currentTarget.style.background = "var(--surface-alt)"}
+                  onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
+                  {columns.map(c => <td key={c.key} style={{ padding: "10px 14px", verticalAlign: "middle" }}>{c.render ? c.render(row) : row[c.key]}</td>)}
+                  {renderActions && <td style={{ padding: "10px 14px", textAlign: "right" }}><div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>{renderActions(row)}</div></td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="show-mobile">
+          {rows.map(row => (
+            <div key={row.id} style={{ padding: 14, borderTop: "1px solid var(--border)" }}>
+              {columns.map(c => (
+                <div key={c.key} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "3px 0", fontSize: 12.5 }}>
+                  <span style={{ color: "var(--muted)", fontWeight: 600 }}>{c.label}</span>
+                  <span style={{ textAlign: "right" }}>{c.render ? c.render(row) : row[c.key]}</span>
+                </div>
+              ))}
+              {renderActions && <div style={{ display: "flex", gap: 6, marginTop: 8, justifyContent: "flex-end" }}>{renderActions(row)}</div>}
+            </div>
+          ))}
+        </div>
+      </>
+    )}
+  </div>
+);
+
+/* ========================= Catalog (Products/Solutions) ========================= */
+const CatalogManager = ({ kind, items, setItems, pushToast }) => {
+  const isProduct = kind === "product";
+  const label = isProduct ? "Product" : "Solution";
+  const [layout, setLayout] = useState("grid");
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [modal, setModal] = useState(null); // {mode:'add'|'edit', item}
+  const [confirmDelete, setConfirmDelete] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const categories = useMemo(() => [...new Set(items.map(i => i.category))], [items]);
+  const [categoryFilter, setCategoryFilter] = useState("");
+
+  const filtered = items.filter(i =>
+    (!search || i.name.toLowerCase().includes(search.toLowerCase())) &&
+    (!statusFilter || i.status === statusFilter) &&
+    (!categoryFilter || i.category === categoryFilter));
+
+  const emptyItem = isProduct
+    ? { name: "", category: "", shortDescription: "", fullDescription: "", features: [], benefits: [], targetAudience: "", image: "", ctaText: "Learn More", ctaLink: "", status: "Draft" }
+    : { name: "", category: "", shortDescription: "", detailedDescription: "", features: [], benefits: [], image: "", ctaText: "Explore", ctaLink: "", status: "Draft" };
+
+  const openAdd = () => setModal({ mode: "add", item: { ...emptyItem } });
+  const openEdit = (item) => setModal({ mode: "edit", item: { ...item } });
+
+  const save = (item) => {
+    if (!item.name.trim() || !item.category.trim()) { pushToast("Name and category are required.", "error"); return; }
+    if (modal.mode === "add") {
+      setItems(prev => [{ ...item, id: uid() }, ...prev]);
+      pushToast(`${label} added.`, "success");
+    } else {
+      setItems(prev => prev.map(i => i.id === item.id ? item : i));
+      pushToast(`${label} updated.`, "success");
+    }
+    setModal(null);
+  };
+
+  const remove = () => {
+    setItems(prev => prev.filter(i => i.id !== confirmDelete.id));
+    pushToast(`${label} deleted.`, "success");
+    setConfirmDelete(null);
+  };
+
+  const togglePublish = (item) => {
+    setItems(prev => prev.map(i => i.id === item.id ? { ...i, status: i.status === "Published" ? "Draft" : "Published" } : i));
+  };
+
+  return (
+    <div className="kn-fade-in">
+      <Toolbar search={search} setSearch={setSearch} statusFilter={statusFilter} setStatusFilter={setStatusFilter}
+        statusOptions={["Published", "Draft"]} onAdd={openAdd} addLabel={`Add ${label}`}
+        extra={<>
+          <select className="kn-input" style={{ maxWidth: 190 }} value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}>
+            <option value="">All categories</option>
+            {categories.map(c => <option key={c} value={c}>{c}</option>)}
+          </select>
+          <div style={{ display: "flex", border: "1px solid var(--border)", borderRadius: 8, overflow: "hidden" }}>
+            <button onClick={() => setLayout("grid")} style={{ padding: "6px 9px", background: layout === "grid" ? "var(--primary-tint)" : "#fff", border: "none", cursor: "pointer", color: layout === "grid" ? "var(--primary)" : "var(--muted)" }}><Grid3x3 size={14} /></button>
+            <button onClick={() => setLayout("table")} style={{ padding: "6px 9px", background: layout === "table" ? "var(--primary-tint)" : "#fff", border: "none", cursor: "pointer", color: layout === "table" ? "var(--primary)" : "var(--muted)" }}><ListIcon size={14} /></button>
+          </div>
+        </>} />
+
+      {filtered.length === 0 ? (
+        <div className="kn-card"><EmptyState icon={isProduct ? Package : Layers3} title={`No ${label.toLowerCase()}s found`} message="Try a different search or add a new one." /></div>
+      ) : layout === "grid" ? (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(250px,1fr))", gap: 14 }}>
+          {filtered.map(item => (
+            <div key={item.id} className="kn-card" style={{ overflow: "hidden", display: "flex", flexDirection: "column" }}>
+              <img src={item.image} alt="" style={{ width: "100%", height: 130, objectFit: "cover" }} />
+              <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 6, flex: 1 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 6 }}>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>{item.name}</div>
+                  <StatusBadge status={item.status} />
+                </div>
+                <div style={{ fontSize: 11, color: "var(--accent)", fontWeight: 600 }}>{item.category}</div>
+                <div style={{ fontSize: 12, color: "var(--ink-soft)", lineHeight: 1.4, flex: 1 }}>{item.shortDescription}</div>
+                <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
+                  <button className="kn-btn kn-btn-outline" style={{ flex: 1, justifyContent: "center" }} onClick={() => setPreview(item)}><Eye size={13} />Preview</button>
+                  <IconBtn icon={Pencil} title="Edit" onClick={() => openEdit(item)} />
+                  <IconBtn icon={item.status === "Published" ? EyeOff : Check} title={item.status === "Published" ? "Unpublish" : "Publish"} onClick={() => togglePublish(item)} tone="success" />
+                  <IconBtn icon={Trash2} title="Delete" onClick={() => setConfirmDelete(item)} tone="danger" />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <DataTable
+          columns={[
+            { key: "name", label: "Name", render: r => <span style={{ fontWeight: 600 }}>{r.name}</span> },
+            { key: "category", label: "Category" },
+            { key: "status", label: "Status", render: r => <StatusBadge status={r.status} /> },
+          ]}
+          rows={filtered}
+          renderActions={r => <>
+            <IconBtn icon={Eye} title="Preview" onClick={() => setPreview(r)} />
+            <IconBtn icon={Pencil} title="Edit" onClick={() => openEdit(r)} />
+            <IconBtn icon={Trash2} title="Delete" onClick={() => setConfirmDelete(r)} tone="danger" />
+          </>} />
+      )}
+
+      {modal && (
+        <Modal open onClose={() => setModal(null)} title={`${modal.mode === "add" ? "Add" : "Edit"} ${label}`} width={640}
+          footer={<>
+            <button className="kn-btn kn-btn-outline" onClick={() => setModal(null)}>Cancel</button>
+            <button className="kn-btn kn-btn-primary" onClick={() => save(modal.item)}><Save size={14} />Save {label}</button>
+          </>}>
+          <CatalogForm isProduct={isProduct} item={modal.item} onChange={(item) => setModal(m => ({ ...m, item }))} />
+        </Modal>
+      )}
+
+      <ConfirmDialog open={!!confirmDelete} onClose={() => setConfirmDelete(null)} onConfirm={remove}
+        title={`Delete ${label.toLowerCase()}?`} message={`"${confirmDelete?.name}" will be removed from the customer website. This can't be undone.`} />
+
+      {preview && (
+        <Modal open onClose={() => setPreview(null)} title="Preview" width={480}
+          footer={<button className="kn-btn kn-btn-outline" onClick={() => setPreview(null)}>Close</button>}>
+          <img src={preview.image} alt="" style={{ width: "100%", height: 160, objectFit: "cover", borderRadius: 8, marginBottom: 12 }} />
+          <div style={{ fontSize: 11, fontWeight: 700, color: "var(--accent)", marginBottom: 4 }}>{preview.category}</div>
+          <h3 className="kn-display" style={{ margin: "0 0 6px" }}>{preview.name}</h3>
+          <p style={{ fontSize: 13, color: "var(--ink-soft)", lineHeight: 1.6 }}>{preview.fullDescription || preview.detailedDescription}</p>
+          {preview.features?.length > 0 && <>
+            <div style={{ fontSize: 12, fontWeight: 700, marginTop: 10 }}>Features</div>
+            <ul style={{ margin: "4px 0", paddingLeft: 18, fontSize: 12.5, color: "var(--ink-soft)" }}>{preview.features.map((f, i) => <li key={i}>{f}</li>)}</ul>
+          </>}
+          {preview.benefits?.length > 0 && <>
+            <div style={{ fontSize: 12, fontWeight: 700, marginTop: 8 }}>Benefits</div>
+            <ul style={{ margin: "4px 0", paddingLeft: 18, fontSize: 12.5, color: "var(--ink-soft)" }}>{preview.benefits.map((f, i) => <li key={i}>{f}</li>)}</ul>
+          </>}
+          <button className="kn-btn kn-btn-primary" style={{ marginTop: 12 }}>{preview.ctaText}</button>
+        </Modal>
+      )}
+    </div>
+  );
+};
+
+const CatalogForm = ({ isProduct, item, onChange }) => {
+  const set = (k, v) => onChange({ ...item, [k]: v });
+  const setList = (k, v) => set(k, v.split("\n").map(s => s.trim()).filter(Boolean));
+  return (
+    <div>
+      <TwoCol>
+        <Field label={`${isProduct ? "Product" : "Solution"} name`}><input className="kn-input" value={item.name} onChange={e => set("name", e.target.value)} /></Field>
+        <Field label="Category"><input className="kn-input" value={item.category} onChange={e => set("category", e.target.value)} /></Field>
+      </TwoCol>
+      <Field label="Short description"><textarea className="kn-input" rows={2} value={item.shortDescription} onChange={e => set("shortDescription", e.target.value)} /></Field>
+      <Field label="Full description"><textarea className="kn-input" rows={3} value={isProduct ? item.fullDescription : item.detailedDescription} onChange={e => set(isProduct ? "fullDescription" : "detailedDescription", e.target.value)} /></Field>
+      <TwoCol>
+        <Field label="Features" hint="One per line"><textarea className="kn-input" rows={3} value={(item.features || []).join("\n")} onChange={e => setList("features", e.target.value)} /></Field>
+        <Field label="Benefits" hint="One per line"><textarea className="kn-input" rows={3} value={(item.benefits || []).join("\n")} onChange={e => setList("benefits", e.target.value)} /></Field>
+      </TwoCol>
+      {isProduct && <Field label="Target audience"><input className="kn-input" value={item.targetAudience} onChange={e => set("targetAudience", e.target.value)} /></Field>}
+      <Field label="Product image URL" hint="Paste an image URL — file upload connects to media storage in production."><input className="kn-input" value={item.image} onChange={e => set("image", e.target.value)} /></Field>
+      <TwoCol>
+        <Field label="CTA text"><input className="kn-input" value={item.ctaText} onChange={e => set("ctaText", e.target.value)} /></Field>
+        <Field label="CTA link"><input className="kn-input" value={item.ctaLink} onChange={e => set("ctaLink", e.target.value)} /></Field>
+      </TwoCol>
+      <Field label="Status">
+        <select className="kn-input" value={item.status} onChange={e => set("status", e.target.value)}>
+          <option>Draft</option><option>Published</option>
+        </select>
+      </Field>
+    </div>
+  );
+};
+
+/* ========================= Request managers (Enquiries/Demos/Broadband) ========================= */
+const RequestManager = ({ kind, rows, setRows, pushToast }) => {
+  const config = {
+    enquiry: {
+      title: "Enquiry", statuses: ENQUIRY_STATUSES, icon: Users,
+      columns: [
+        { key: "customerName", label: "Customer", render: r => <span style={{ fontWeight: 600 }}>{r.customerName}</span> },
+        { key: "company", label: "Company" },
+        { key: "phone", label: "Phone", render: r => <span className="kn-mono">{r.phone}</span> },
+        { key: "email", label: "Email" },
+        { key: "interestedIn", label: "Interested In" },
+        { key: "date", label: "Date" },
+        { key: "status", label: "Status", render: r => <StatusBadge status={r.status} /> },
+      ],
+      searchFields: ["customerName", "phone", "email", "company"],
+    },
+    demo: {
+      title: "Demo Request", statuses: DEMO_STATUSES, icon: ClipboardList,
+      columns: [
+        { key: "name", label: "Name", render: r => <span style={{ fontWeight: 600 }}>{r.name}</span> },
+        { key: "company", label: "Company" },
+        { key: "email", label: "Email" },
+        { key: "phone", label: "Phone", render: r => <span className="kn-mono">{r.phone}</span> },
+        { key: "productOrSolution", label: "Product / Solution" },
+        { key: "date", label: "Date" },
+        { key: "status", label: "Status", render: r => <StatusBadge status={r.status} /> },
+      ],
+      searchFields: ["name", "phone", "email", "company"],
+    },
+    broadband: {
+      title: "Broadband Request", statuses: BROADBAND_STATUSES, icon: Wifi,
+      columns: [
+        { key: "customerName", label: "Customer", render: r => <span style={{ fontWeight: 600 }}>{r.customerName}</span> },
+        { key: "businessName", label: "Business" },
+        { key: "phone", label: "Phone", render: r => <span className="kn-mono">{r.phone}</span> },
+        { key: "location", label: "Location" },
+        { key: "date", label: "Date" },
+        { key: "status", label: "Status", render: r => <StatusBadge status={r.status} /> },
+      ],
+      searchFields: ["customerName", "phone", "email", "businessName", "location"],
+    },
+  }[kind];
+
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [detail, setDetail] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(null);
+  const [note, setNote] = useState("");
+
+  const filtered = rows.filter(r =>
+    (!statusFilter || r.status === statusFilter) &&
+    (!search || config.searchFields.some(f => (r[f] || "").toLowerCase().includes(search.toLowerCase())))
+  );
+
+  const updateStatus = (row, status) => {
+    setRows(prev => prev.map(r => r.id === row.id ? { ...r, status } : r));
+    setDetail(d => d && d.id === row.id ? { ...d, status } : d);
+    pushToast("Status updated.", "success");
+  };
+  const addNote = () => {
+    if (!note.trim()) return;
+    setRows(prev => prev.map(r => r.id === detail.id ? { ...r, notes: [...(r.notes || []), { text: note, date: new Date().toISOString().slice(0, 10) }] } : r));
+    setDetail(d => ({ ...d, notes: [...(d.notes || []), { text: note, date: new Date().toISOString().slice(0, 10) }] }));
+    setNote("");
+    pushToast("Note added.", "success");
+  };
+  const remove = () => { setRows(prev => prev.filter(r => r.id !== confirmDelete.id)); setConfirmDelete(null); pushToast(`${config.title} deleted.`, "success"); };
+
+  return (
+    <div className="kn-fade-in">
+      <Toolbar search={search} setSearch={setSearch} statusFilter={statusFilter} setStatusFilter={setStatusFilter} statusOptions={config.statuses} />
+      <DataTable columns={config.columns} rows={filtered} emptyIcon={config.icon}
+        renderActions={r => <>
+          <IconBtn icon={Eye} title="View" onClick={() => setDetail(r)} />
+          <IconBtn icon={Trash2} title="Delete" onClick={() => setConfirmDelete(r)} tone="danger" />
+        </>} />
+
+      {detail && (
+        <Modal open onClose={() => setDetail(null)} title={`${config.title} details`} width={520}
+          footer={<button className="kn-btn kn-btn-outline" onClick={() => setDetail(null)}>Close</button>}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "4px 16px", fontSize: 13, marginBottom: 14 }}>
+            {Object.entries(detail).filter(([k]) => !["id", "notes", "status"].includes(k)).map(([k, v]) => (
+              <div key={k} style={{ padding: "6px 0", borderBottom: "1px solid var(--border)" }}>
+                <div style={{ fontSize: 10.5, color: "var(--muted)", fontWeight: 700, textTransform: "uppercase", letterSpacing: .3 }}>{k.replace(/([A-Z])/g, " $1")}</div>
+                <div style={{ marginTop: 2 }}>{String(v) || "—"}</div>
+              </div>
+            ))}
+          </div>
+          <Field label="Status">
+            <select className="kn-input" value={detail.status} onChange={e => updateStatus(detail, e.target.value)}>
+              {config.statuses.map(s => <option key={s}>{s}</option>)}
+            </select>
+          </Field>
+          {kind === "enquiry" && <>
+            <div style={{ fontSize: 12, fontWeight: 700, margin: "12px 0 6px" }}>Internal notes</div>
+            {(detail.notes || []).map((n, i) => (
+              <div key={i} style={{ background: "var(--surface-alt)", padding: "8px 10px", borderRadius: 8, fontSize: 12, marginBottom: 6 }}>
+                <div>{n.text}</div>
+                <div style={{ fontSize: 10.5, color: "var(--muted)", marginTop: 3 }}>{n.date}</div>
+              </div>
+            ))}
+            <div style={{ display: "flex", gap: 8 }}>
+              <input className="kn-input" placeholder="Add a note…" value={note} onChange={e => setNote(e.target.value)} onKeyDown={e => e.key === "Enter" && addNote()} />
+              <button className="kn-btn kn-btn-primary" onClick={addNote}>Add</button>
+            </div>
+          </>}
+        </Modal>
+      )}
+
+      <ConfirmDialog open={!!confirmDelete} onClose={() => setConfirmDelete(null)} onConfirm={remove}
+        title={`Delete ${config.title.toLowerCase()}?`} message="This record will be permanently removed." />
+    </div>
+  );
+};
+
+/* ================================= FAQs ================================= */
+const FaqManager = ({ rows, setRows, pushToast }) => {
+  const [search, setSearch] = useState("");
+  const [modal, setModal] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(null);
+  const sorted = [...rows].sort((a, b) => a.order - b.order).filter(f => !search || f.question.toLowerCase().includes(search.toLowerCase()));
+
+  const move = (row, dir) => {
+    const idx = rows.findIndex(r => r.id === row.id);
+    const swapIdx = dir === "up" ? idx - 1 : idx + 1;
+    if (swapIdx < 0 || swapIdx >= rows.length) return;
+    const arr = [...rows].sort((a, b) => a.order - b.order);
+    const i1 = arr.findIndex(r => r.id === row.id);
+    const i2 = dir === "up" ? i1 - 1 : i1 + 1;
+    if (i2 < 0 || i2 >= arr.length) return;
+    [arr[i1].order, arr[i2].order] = [arr[i2].order, arr[i1].order];
+    setRows([...arr]);
+  };
+
+  const save = (item) => {
+    if (!item.question.trim() || !item.answer.trim()) { pushToast("Question and answer are required.", "error"); return; }
+    if (modal.mode === "add") setRows(prev => [...prev, { ...item, id: uid(), order: prev.length + 1 }]);
+    else setRows(prev => prev.map(r => r.id === item.id ? item : r));
+    pushToast(`FAQ ${modal.mode === "add" ? "added" : "updated"}.`, "success");
+    setModal(null);
+  };
+  const remove = () => { setRows(prev => prev.filter(r => r.id !== confirmDelete.id)); setConfirmDelete(null); pushToast("FAQ deleted.", "success"); };
+  const toggle = (row) => setRows(prev => prev.map(r => r.id === row.id ? { ...r, status: r.status === "Published" ? "Draft" : "Published" } : r));
+
+  return (
+    <div className="kn-fade-in">
+      <Toolbar search={search} setSearch={setSearch} onAdd={() => setModal({ mode: "add", item: { question: "", answer: "", category: "General", status: "Draft" } })} addLabel="Add FAQ" />
+      <div className="kn-card">
+        {sorted.length === 0 ? <EmptyState icon={HelpCircle} title="No FAQs found" /> : sorted.map((f, i) => (
+          <div key={f.id} style={{ display: "flex", gap: 12, padding: 14, borderTop: i > 0 ? "1px solid var(--border)" : "none", alignItems: "flex-start" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+              <button onClick={() => move(f, "up")} style={{ background: "none", border: "1px solid var(--border)", borderRadius: 5, cursor: "pointer", color: "var(--muted)" }}><ChevronUp size={13} /></button>
+              <button onClick={() => move(f, "down")} style={{ background: "none", border: "1px solid var(--border)", borderRadius: 5, cursor: "pointer", color: "var(--muted)" }}><ChevronDown size={13} /></button>
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                <span style={{ fontWeight: 700, fontSize: 13.5 }}>{f.question}</span>
+                <StatusBadge status={f.status} />
+                <span style={{ fontSize: 10.5, color: "var(--accent)", fontWeight: 600 }}>{f.category}</span>
+              </div>
+              <div style={{ fontSize: 12.5, color: "var(--ink-soft)", marginTop: 4 }}>{f.answer}</div>
+            </div>
+            <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+              <IconBtn icon={f.status === "Published" ? EyeOff : Check} title="Toggle publish" onClick={() => toggle(f)} tone="success" />
+              <IconBtn icon={Pencil} title="Edit" onClick={() => setModal({ mode: "edit", item: f })} />
+              <IconBtn icon={Trash2} title="Delete" onClick={() => setConfirmDelete(f)} tone="danger" />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {modal && (
+        <Modal open onClose={() => setModal(null)} title={`${modal.mode === "add" ? "Add" : "Edit"} FAQ`}
+          footer={<><button className="kn-btn kn-btn-outline" onClick={() => setModal(null)}>Cancel</button><button className="kn-btn kn-btn-primary" onClick={() => save(modal.item)}><Save size={14} />Save FAQ</button></>}>
+          <Field label="Question"><input className="kn-input" value={modal.item.question} onChange={e => setModal(m => ({ ...m, item: { ...m.item, question: e.target.value } }))} /></Field>
+          <Field label="Answer"><textarea className="kn-input" rows={4} value={modal.item.answer} onChange={e => setModal(m => ({ ...m, item: { ...m.item, answer: e.target.value } }))} /></Field>
+          <TwoCol>
+            <Field label="Category"><input className="kn-input" value={modal.item.category} onChange={e => setModal(m => ({ ...m, item: { ...m.item, category: e.target.value } }))} /></Field>
+            <Field label="Status">
+              <select className="kn-input" value={modal.item.status} onChange={e => setModal(m => ({ ...m, item: { ...m.item, status: e.target.value } }))}>
+                <option>Draft</option><option>Published</option>
+              </select>
+            </Field>
+          </TwoCol>
+        </Modal>
+      )}
+      <ConfirmDialog open={!!confirmDelete} onClose={() => setConfirmDelete(null)} onConfirm={remove} title="Delete FAQ?" message="This FAQ will no longer appear on the website." />
+    </div>
+  );
+};
+
+/* ============================== Testimonials ============================== */
+const TestimonialManager = ({ rows, setRows, pushToast }) => {
+  const [search, setSearch] = useState("");
+  const [modal, setModal] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(null);
+  const filtered = rows.filter(r => !search || r.customerName.toLowerCase().includes(search.toLowerCase()) || r.company.toLowerCase().includes(search.toLowerCase()));
+
+  const save = (item) => {
+    if (!item.customerName.trim() || !item.testimonial.trim()) { pushToast("Customer name and testimonial are required.", "error"); return; }
+    if (modal.mode === "add") setRows(prev => [{ ...item, id: uid() }, ...prev]);
+    else setRows(prev => prev.map(r => r.id === item.id ? item : r));
+    pushToast(`Testimonial ${modal.mode === "add" ? "added" : "updated"}.`, "success");
+    setModal(null);
+  };
+  const remove = () => { setRows(prev => prev.filter(r => r.id !== confirmDelete.id)); setConfirmDelete(null); pushToast("Testimonial deleted.", "success"); };
+  const toggle = (row) => setRows(prev => prev.map(r => r.id === row.id ? { ...r, status: r.status === "Published" ? "Draft" : "Published" } : r));
+
+  return (
+    <div className="kn-fade-in">
+      <Toolbar search={search} setSearch={setSearch} onAdd={() => setModal({ mode: "add", item: { customerName: "", company: "", testimonial: "", profileImage: "https://picsum.photos/seed/new/100/100", status: "Draft" } })} addLabel="Add Testimonial" />
+      {filtered.length === 0 ? <div className="kn-card"><EmptyState icon={Quote} title="No testimonials found" /></div> : (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(240px,1fr))", gap: 14 }}>
+          {filtered.map(t => (
+            <div key={t.id} className="kn-card" style={{ padding: 16 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                  <img src={t.profileImage} alt="" style={{ width: 38, height: 38, borderRadius: "50%", objectFit: "cover" }} />
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 13 }}>{t.customerName}</div>
+                    <div style={{ fontSize: 11, color: "var(--muted)" }}>{t.company}</div>
+                  </div>
+                </div>
+                <StatusBadge status={t.status} />
+              </div>
+              <p style={{ fontSize: 12.5, color: "var(--ink-soft)", lineHeight: 1.5, marginTop: 10 }}>"{t.testimonial}"</p>
+              <div style={{ display: "flex", gap: 6, marginTop: 10 }}>
+                <IconBtn icon={t.status === "Published" ? EyeOff : Check} title="Toggle publish" onClick={() => toggle(t)} tone="success" />
+                <IconBtn icon={Pencil} title="Edit" onClick={() => setModal({ mode: "edit", item: t })} />
+                <IconBtn icon={Trash2} title="Delete" onClick={() => setConfirmDelete(t)} tone="danger" />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {modal && (
+        <Modal open onClose={() => setModal(null)} title={`${modal.mode === "add" ? "Add" : "Edit"} Testimonial`}
+          footer={<><button className="kn-btn kn-btn-outline" onClick={() => setModal(null)}>Cancel</button><button className="kn-btn kn-btn-primary" onClick={() => save(modal.item)}><Save size={14} />Save</button></>}>
+          <TwoCol>
+            <Field label="Customer name"><input className="kn-input" value={modal.item.customerName} onChange={e => setModal(m => ({ ...m, item: { ...m.item, customerName: e.target.value } }))} /></Field>
+            <Field label="Company"><input className="kn-input" value={modal.item.company} onChange={e => setModal(m => ({ ...m, item: { ...m.item, company: e.target.value } }))} /></Field>
+          </TwoCol>
+          <Field label="Testimonial"><textarea className="kn-input" rows={3} value={modal.item.testimonial} onChange={e => setModal(m => ({ ...m, item: { ...m.item, testimonial: e.target.value } }))} /></Field>
+          <TwoCol>
+            <Field label="Profile image URL"><input className="kn-input" value={modal.item.profileImage} onChange={e => setModal(m => ({ ...m, item: { ...m.item, profileImage: e.target.value } }))} /></Field>
+            <Field label="Status">
+              <select className="kn-input" value={modal.item.status} onChange={e => setModal(m => ({ ...m, item: { ...m.item, status: e.target.value } }))}>
+                <option>Draft</option><option>Published</option>
+              </select>
+            </Field>
+          </TwoCol>
+        </Modal>
+      )}
+      <ConfirmDialog open={!!confirmDelete} onClose={() => setConfirmDelete(null)} onConfirm={remove} title="Delete testimonial?" message="This testimonial will be removed from the website." />
+    </div>
+  );
+};
+
+/* ================================== Blog ================================== */
+const BlogManager = ({ rows, setRows, pushToast }) => {
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [modal, setModal] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(null);
+  const filtered = rows.filter(r => (!statusFilter || r.status === statusFilter) && (!search || r.title.toLowerCase().includes(search.toLowerCase())));
+
+  const save = (item) => {
+    if (!item.title.trim()) { pushToast("Title is required.", "error"); return; }
+    if (modal.mode === "add") setRows(prev => [{ ...item, id: uid() }, ...prev]);
+    else setRows(prev => prev.map(r => r.id === item.id ? item : r));
+    pushToast(`Post ${modal.mode === "add" ? "created" : "updated"}.`, "success");
+    setModal(null);
+  };
+  const remove = () => { setRows(prev => prev.filter(r => r.id !== confirmDelete.id)); setConfirmDelete(null); pushToast("Post deleted.", "success"); };
+
+  return (
+    <div className="kn-fade-in">
+      <Toolbar search={search} setSearch={setSearch} statusFilter={statusFilter} setStatusFilter={setStatusFilter}
+        statusOptions={["Published", "Draft", "Scheduled"]}
+        onAdd={() => setModal({ mode: "add", item: { title: "", category: "Article", author: "KarNet Team", featuredImage: "https://picsum.photos/seed/newpost/400/240", content: "", seoTitle: "", seoDescription: "", status: "Draft", publishDate: "" } })}
+        addLabel="Add Blog" />
+      <DataTable
+        columns={[
+          { key: "title", label: "Title", render: r => <span style={{ fontWeight: 600 }}>{r.title}</span> },
+          { key: "category", label: "Category" },
+          { key: "author", label: "Author" },
+          { key: "publishDate", label: "Publish Date", render: r => r.publishDate || "—" },
+          { key: "status", label: "Status", render: r => <StatusBadge status={r.status} /> },
+        ]}
+        rows={filtered} emptyIcon={Newspaper}
+        renderActions={r => <>
+          <IconBtn icon={Pencil} title="Edit" onClick={() => setModal({ mode: "edit", item: r })} />
+          <IconBtn icon={Trash2} title="Delete" onClick={() => setConfirmDelete(r)} tone="danger" />
+        </>} />
+
+      {modal && (
+        <Modal open onClose={() => setModal(null)} title={`${modal.mode === "add" ? "Create" : "Edit"} Post`} width={640}
+          footer={<><button className="kn-btn kn-btn-outline" onClick={() => setModal(null)}>Cancel</button><button className="kn-btn kn-btn-primary" onClick={() => save(modal.item)}><Save size={14} />Save Post</button></>}>
+          <Field label="Title"><input className="kn-input" value={modal.item.title} onChange={e => setModal(m => ({ ...m, item: { ...m.item, title: e.target.value } }))} /></Field>
+          <TwoCol>
+            <Field label="Category">
+              <select className="kn-input" value={modal.item.category} onChange={e => setModal(m => ({ ...m, item: { ...m.item, category: e.target.value } }))}>
+                <option>Article</option><option>Case Study</option><option>Guide</option><option>Technology Update</option><option>Resource</option>
+              </select>
+            </Field>
+            <Field label="Author"><input className="kn-input" value={modal.item.author} onChange={e => setModal(m => ({ ...m, item: { ...m.item, author: e.target.value } }))} /></Field>
+          </TwoCol>
+          <Field label="Featured image URL"><input className="kn-input" value={modal.item.featuredImage} onChange={e => setModal(m => ({ ...m, item: { ...m.item, featuredImage: e.target.value } }))} /></Field>
+          <Field label="Content"><textarea className="kn-input" rows={4} value={modal.item.content} onChange={e => setModal(m => ({ ...m, item: { ...m.item, content: e.target.value } }))} /></Field>
+          <Field label="SEO title"><input className="kn-input" value={modal.item.seoTitle} onChange={e => setModal(m => ({ ...m, item: { ...m.item, seoTitle: e.target.value } }))} /></Field>
+          <Field label="SEO description"><textarea className="kn-input" rows={2} value={modal.item.seoDescription} onChange={e => setModal(m => ({ ...m, item: { ...m.item, seoDescription: e.target.value } }))} /></Field>
+          <TwoCol>
+            <Field label="Status">
+              <select className="kn-input" value={modal.item.status} onChange={e => setModal(m => ({ ...m, item: { ...m.item, status: e.target.value } }))}>
+                <option>Draft</option><option>Scheduled</option><option>Published</option>
+              </select>
+            </Field>
+            <Field label="Publish date"><input className="kn-input" type="date" value={modal.item.publishDate} onChange={e => setModal(m => ({ ...m, item: { ...m.item, publishDate: e.target.value } }))} /></Field>
+          </TwoCol>
+        </Modal>
+      )}
+      <ConfirmDialog open={!!confirmDelete} onClose={() => setConfirmDelete(null)} onConfirm={remove} title="Delete post?" message={`"${confirmDelete?.title}" will be permanently deleted.`} />
+    </div>
+  );
+};
+
+/* =============================== Media Library =============================== */
+const MediaLibrary = ({ rows, setRows, pushToast }) => {
+  const [search, setSearch] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(null);
+  const filtered = rows.filter(r => !search || r.fileName.toLowerCase().includes(search.toLowerCase()));
+
+  const upload = () => {
+    const n = rows.length + 1;
+    setRows(prev => [{ id: uid(), url: `https://picsum.photos/seed/upload${n}${Date.now()}/300/300`, fileName: `karnet-upload-${n}.jpg`, uploadDate: new Date().toISOString().slice(0, 10), fileType: "image/jpeg" }, ...prev]);
+    pushToast("Image uploaded.", "success");
+  };
+  const copyUrl = (url) => { navigator.clipboard?.writeText(url).catch(() => {}); pushToast("Image URL copied.", "success"); };
+  const remove = () => { setRows(prev => prev.filter(r => r.id !== confirmDelete.id)); setConfirmDelete(null); pushToast("Image deleted.", "success"); };
+
+  return (
+    <div className="kn-fade-in">
+      <Toolbar search={search} setSearch={setSearch} onAdd={upload} addLabel="Upload Image" />
+      {filtered.length === 0 ? <div className="kn-card"><EmptyState icon={Images} title="No images found" /></div> : (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(150px,1fr))", gap: 12 }}>
+          {filtered.map(m => (
+            <div key={m.id} className="kn-card" style={{ overflow: "hidden" }}>
+              <img src={m.url} alt="" style={{ width: "100%", height: 110, objectFit: "cover" }} />
+              <div style={{ padding: 10 }}>
+                <div style={{ fontSize: 11.5, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.fileName}</div>
+                <div style={{ fontSize: 10, color: "var(--muted)", margin: "3px 0 8px" }}>{m.uploadDate} · {m.fileType.split("/")[1]}</div>
+                <div style={{ display: "flex", gap: 5 }}>
+                  <IconBtn icon={Copy} title="Copy URL" onClick={() => copyUrl(m.url)} />
+                  <IconBtn icon={Trash2} title="Delete" onClick={() => setConfirmDelete(m)} tone="danger" />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      <ConfirmDialog open={!!confirmDelete} onClose={() => setConfirmDelete(null)} onConfirm={remove} title="Delete image?" message="This image will be removed from the media library." />
+    </div>
+  );
+};
+
+/* ============================ Website Content ============================ */
+const WebsiteContent = ({ content, setContent, pushToast }) => {
+  const [tab, setTab] = useState("homepage");
+  const [draft, setDraft] = useState(content);
+  const tabs = [{ key: "homepage", label: "Homepage" }, { key: "about", label: "About" }, { key: "footer", label: "Footer" }];
+
+  const save = () => { setContent(draft); pushToast("Website content saved.", "success"); };
+  const set = (section, key, value) => setDraft(d => ({ ...d, [section]: { ...d[section], [key]: value } }));
+
+  return (
+    <div className="kn-fade-in">
+      <div style={{ display: "flex", gap: 6, marginBottom: 16, borderBottom: "1px solid var(--border)" }}>
+        {tabs.map(t => (
+          <button key={t.key} onClick={() => setTab(t.key)}
+            style={{ padding: "9px 14px", background: "none", border: "none", cursor: "pointer", fontSize: 13, fontWeight: 600, color: tab === t.key ? "var(--primary)" : "var(--muted)", borderBottom: tab === t.key ? "2px solid var(--primary)" : "2px solid transparent" }}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="kn-card" style={{ padding: 18, maxWidth: 620 }}>
+        {tab === "homepage" && <>
+          <Field label="Hero title"><input className="kn-input" value={draft.homepage.heroTitle} onChange={e => set("homepage", "heroTitle", e.target.value)} /></Field>
+          <Field label="Hero description"><textarea className="kn-input" rows={3} value={draft.homepage.heroDescription} onChange={e => set("homepage", "heroDescription", e.target.value)} /></Field>
+          <TwoCol>
+            <Field label="Primary CTA"><input className="kn-input" value={draft.homepage.ctaPrimary} onChange={e => set("homepage", "ctaPrimary", e.target.value)} /></Field>
+            <Field label="Secondary CTA"><input className="kn-input" value={draft.homepage.ctaSecondary} onChange={e => set("homepage", "ctaSecondary", e.target.value)} /></Field>
+          </TwoCol>
+        </>}
+        {tab === "about" && <>
+          <Field label="Company description"><textarea className="kn-input" rows={3} value={draft.about.description} onChange={e => set("about", "description", e.target.value)} /></Field>
+          <Field label="Mission"><textarea className="kn-input" rows={2} value={draft.about.mission} onChange={e => set("about", "mission", e.target.value)} /></Field>
+          <Field label="Vision"><textarea className="kn-input" rows={2} value={draft.about.vision} onChange={e => set("about", "vision", e.target.value)} /></Field>
+          <Field label="Values" hint="One per line"><textarea className="kn-input" rows={3} value={draft.about.values.join("\n")} onChange={e => set("about", "values", e.target.value.split("\n").filter(Boolean))} /></Field>
+        </>}
+        {tab === "footer" && <>
+          <Field label="Footer text"><textarea className="kn-input" rows={2} value={draft.footer.footerText} onChange={e => set("footer", "footerText", e.target.value)} /></Field>
+        </>}
+        <button className="kn-btn kn-btn-primary" onClick={save}><Save size={14} />Save changes</button>
+      </div>
+    </div>
+  );
+};
+
+/* ============================ Contact / Social / WhatsApp / Profile ============================ */
+const ContactSettings = ({ contact, setContact, pushToast }) => {
+  const [draft, setDraft] = useState(contact);
+  const save = () => { setContact(draft); pushToast("Contact information saved.", "success"); };
+  return (
+    <div className="kn-fade-in kn-card" style={{ padding: 18, maxWidth: 560 }}>
+      <Field label="Address"><textarea className="kn-input" rows={2} value={draft.address} onChange={e => setDraft(d => ({ ...d, address: e.target.value }))} /></Field>
+      <TwoCol>
+        <Field label="Phone"><input className="kn-input" value={draft.phone} onChange={e => setDraft(d => ({ ...d, phone: e.target.value }))} /></Field>
+        <Field label="Email"><input className="kn-input" value={draft.email} onChange={e => setDraft(d => ({ ...d, email: e.target.value }))} /></Field>
+      </TwoCol>
+      <Field label="Map information" hint="Google Maps link or embed reference"><input className="kn-input" value={draft.mapInfo} onChange={e => setDraft(d => ({ ...d, mapInfo: e.target.value }))} /></Field>
+      <button className="kn-btn kn-btn-primary" onClick={save}><Save size={14} />Save changes</button>
+    </div>
+  );
+};
+
+const SocialSettings = ({ social, setSocial, pushToast }) => {
+  const [draft, setDraft] = useState(social);
+  const save = () => { setSocial(draft); pushToast("Social links saved.", "success"); };
+  const fields = [{ key: "facebook", label: "Facebook", icon: Facebook }, { key: "instagram", label: "Instagram", icon: Instagram }, { key: "linkedin", label: "LinkedIn", icon: Linkedin }, { key: "youtube", label: "YouTube", icon: Youtube }, { key: "whatsapp", label: "WhatsApp", icon: MessageCircle }];
+  return (
+    <div className="kn-fade-in kn-card" style={{ padding: 18, maxWidth: 560 }}>
+      {fields.map(f => (
+        <Field key={f.key} label={f.label}>
+          <div style={{ position: "relative" }}>
+            <f.icon size={14} style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: "var(--muted)" }} />
+            <input className="kn-input" style={{ paddingLeft: 30 }} value={draft[f.key]} onChange={e => setDraft(d => ({ ...d, [f.key]: e.target.value }))} placeholder={`https://${f.key}.com/karnetsolutions`} />
+          </div>
+        </Field>
+      ))}
+      <button className="kn-btn kn-btn-primary" onClick={save}><Save size={14} />Save changes</button>
+    </div>
+  );
+};
+
+const WhatsAppSettings = ({ whatsapp, setWhatsapp, pushToast }) => {
+  const [draft, setDraft] = useState(whatsapp);
+  const save = () => { setWhatsapp(draft); pushToast("WhatsApp settings saved.", "success"); };
+  return (
+    <div className="kn-fade-in" style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr", gap: 16 }}>
+      <div className="kn-card" style={{ padding: 18 }}>
+        <Field label="WhatsApp number" hint="Include country code, e.g. +91XXXXXXXXXX"><input className="kn-input" value={draft.number} onChange={e => setDraft(d => ({ ...d, number: e.target.value }))} placeholder="+91XXXXXXXXXX" /></Field>
+        <Field label="Default message"><textarea className="kn-input" rows={2} value={draft.defaultMessage} onChange={e => setDraft(d => ({ ...d, defaultMessage: e.target.value }))} /></Field>
+        <Field label="Product enquiry message"><textarea className="kn-input" rows={2} value={draft.productEnquiryMessage} onChange={e => setDraft(d => ({ ...d, productEnquiryMessage: e.target.value }))} /></Field>
+        <Field label="Broadband enquiry message"><textarea className="kn-input" rows={2} value={draft.broadbandEnquiryMessage} onChange={e => setDraft(d => ({ ...d, broadbandEnquiryMessage: e.target.value }))} /></Field>
+        <Field label="Demo request message"><textarea className="kn-input" rows={2} value={draft.demoRequestMessage} onChange={e => setDraft(d => ({ ...d, demoRequestMessage: e.target.value }))} /></Field>
+        <button className="kn-btn kn-btn-primary" onClick={save}><Save size={14} />Save changes</button>
+      </div>
+      <div className="kn-card" style={{ padding: 18 }}>
+        <div style={{ fontSize: 12, fontWeight: 700, color: "var(--ink-soft)", marginBottom: 10 }}>Preview</div>
+        <div style={{ background: "#E8F5EA", borderRadius: 10, padding: 12, fontSize: 12.5, color: "#1E3A24" }}>
+          {draft.defaultMessage || "Hello KarNet Solutions, I would like to know more about your services."}
+        </div>
+        <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 10 }}>This is how the default chat opener will appear to a visitor tapping the WhatsApp button.</div>
+      </div>
+    </div>
+  );
+};
+
+const AdminProfile = ({ admin, setAdmin, pushToast, onLogout }) => {
+  const [draft, setDraft] = useState(admin);
+  const [pw, setPw] = useState({ current: "", next: "", confirm: "" });
+  const [pwErrors, setPwErrors] = useState({});
+
+  const saveProfile = () => { setAdmin(draft); pushToast("Profile updated.", "success"); };
+  const changePassword = () => {
+    const e = {};
+    if (!pw.current) e.current = "Current password is required.";
+    if (!pw.next || pw.next.length < 6) e.next = "New password must be at least 6 characters.";
+    if (pw.next !== pw.confirm) e.confirm = "Passwords do not match.";
+    setPwErrors(e);
+    if (Object.keys(e).length === 0) { setPw({ current: "", next: "", confirm: "" }); pushToast("Password changed.", "success"); }
+  };
+
+  return (
+    <div className="kn-fade-in" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+      <div className="kn-card" style={{ padding: 18 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
+          <div style={{ width: 52, height: 52, borderRadius: "50%", background: "var(--primary-tint)", color: "var(--primary)", display: "grid", placeItems: "center", fontWeight: 700, fontSize: 18 }}>
+            {draft.name.split(" ").map(w => w[0]).join("").slice(0, 2)}
+          </div>
+          <div>
+            <div style={{ fontWeight: 700, fontSize: 14 }}>{draft.name}</div>
+            <div style={{ fontSize: 11.5, color: "var(--muted)" }}>Administrator</div>
+          </div>
+        </div>
+        <Field label="Admin name"><input className="kn-input" value={draft.name} onChange={e => setDraft(d => ({ ...d, name: e.target.value }))} /></Field>
+        <Field label="Email"><input className="kn-input" value={draft.email} onChange={e => setDraft(d => ({ ...d, email: e.target.value }))} /></Field>
+        <Field label="Profile image URL"><input className="kn-input" value={draft.profileImage || ""} onChange={e => setDraft(d => ({ ...d, profileImage: e.target.value }))} placeholder="Optional" /></Field>
+        <button className="kn-btn kn-btn-primary" onClick={saveProfile}><Save size={14} />Save profile</button>
+        <button className="kn-btn kn-btn-outline" style={{ marginLeft: 8 }} onClick={onLogout}><LogOut size={14} />Log out</button>
+      </div>
+
+      <div className="kn-card" style={{ padding: 18 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 12 }}><KeyRound size={15} color="var(--primary)" /><span style={{ fontWeight: 700, fontSize: 13.5 }}>Change password</span></div>
+        <Field label="Current password"><input className="kn-input" type="password" value={pw.current} onChange={e => setPw(p => ({ ...p, current: e.target.value }))} />{pwErrors.current && <div style={{ color: "var(--danger)", fontSize: 11.5, marginTop: 4 }}>{pwErrors.current}</div>}</Field>
+        <Field label="New password"><input className="kn-input" type="password" value={pw.next} onChange={e => setPw(p => ({ ...p, next: e.target.value }))} />{pwErrors.next && <div style={{ color: "var(--danger)", fontSize: 11.5, marginTop: 4 }}>{pwErrors.next}</div>}</Field>
+        <Field label="Confirm new password"><input className="kn-input" type="password" value={pw.confirm} onChange={e => setPw(p => ({ ...p, confirm: e.target.value }))} />{pwErrors.confirm && <div style={{ color: "var(--danger)", fontSize: 11.5, marginTop: 4 }}>{pwErrors.confirm}</div>}</Field>
+        <button className="kn-btn kn-btn-primary" onClick={changePassword}>Update password</button>
+      </div>
+    </div>
+  );
+};
+
+/* =================================== APP =================================== */
+export default function KarNetAdmin() {
+  const [authed, setAuthed] = useState(false);
+  const [admin, setAdmin] = useState({ name: "Admin User", email: "admin@karnet.co.in", profileImage: "" });
+  const [view, setView] = useState("dashboard");
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const [products, setProducts] = useState(INITIAL_PRODUCTS);
+  const [solutions, setSolutions] = useState(INITIAL_SOLUTIONS);
+  const [enquiries, setEnquiries] = useState(INITIAL_ENQUIRIES);
+  const [demos, setDemos] = useState(INITIAL_DEMOS);
+  const [broadband, setBroadband] = useState(INITIAL_BROADBAND);
+  const [faqs, setFaqs] = useState(INITIAL_FAQS);
+  const [testimonials, setTestimonials] = useState(INITIAL_TESTIMONIALS);
+  const [blog, setBlog] = useState(INITIAL_BLOG);
+  const [media, setMedia] = useState(INITIAL_MEDIA);
+  const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
+  const [websiteContent, setWebsiteContent] = useState({
+    homepage: { heroTitle: "One Platform to Manage, Grow & Scale Your Business", heroDescription: "KarNet Platforms develops modern ERP, NGO management, CRM, and business automation solutions for the Indian enterprise landscape.", ctaPrimary: "Request Demo", ctaSecondary: "View Solutions" },
+    about: { description: "KarNet Solutions builds enterprise technology for Indian businesses and NGOs.", mission: "To make enterprise-grade technology accessible to every Indian business.", vision: "A digitally empowered Bharat where every organisation runs on reliable technology.", values: ["Reliability", "Transparency", "Local-first support"] },
+    footer: { footerText: "The Indian SaaS & Digital Platform Ecosystem. Empowering businesses through scalable, secure, and intelligent technology." },
+  });
+  const [contact, setContact] = useState({ address: "Tumakuru, Karnataka, India", phone: "", email: "", mapInfo: "" });
+  const [social, setSocial] = useState({ facebook: "", instagram: "", linkedin: "", youtube: "", whatsapp: "" });
+  const [whatsapp, setWhatsapp] = useState({ number: "", defaultMessage: "Hello KarNet Solutions, I would like to know more about your services.", productEnquiryMessage: "Hello, I'd like to know more about {product}.", broadbandEnquiryMessage: "Hello, I'd like to check KarNet Broadband availability at my location.", demoRequestMessage: "Hello, I'd like to request a demo of {product}." });
+
+  const [toasts, setToasts] = useState([]);
+  const pushToast = useCallback((message, type = "success") => {
+    const id = uid();
+    setToasts(t => [...t, { id, message, type }]);
+    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 3200);
+  }, []);
+
+  if (!authed) return <LoginScreen onLogin={(a) => { setAdmin(a2 => ({ ...a2, email: a.email })); setAuthed(true); }} pushToast={pushToast} />;
+
+  const dataForDashboard = { products, solutions, blog, enquiries, demos };
+
+  const renderView = () => {
+    switch (view) {
+      case "dashboard": return <Dashboard data={dataForDashboard} setView={setView} admin={admin} />;
+      case "products": return <CatalogManager kind="product" items={products} setItems={setProducts} pushToast={pushToast} />;
+      case "solutions": return <CatalogManager kind="solution" items={solutions} setItems={setSolutions} pushToast={pushToast} />;
+      case "faqs": return <FaqManager rows={faqs} setRows={setFaqs} pushToast={pushToast} />;
+      case "testimonials": return <TestimonialManager rows={testimonials} setRows={setTestimonials} pushToast={pushToast} />;
+      case "blog": return <BlogManager rows={blog} setRows={setBlog} pushToast={pushToast} />;
+      case "content": return <WebsiteContent content={websiteContent} setContent={setWebsiteContent} pushToast={pushToast} />;
+      case "media": return <MediaLibrary rows={media} setRows={setMedia} pushToast={pushToast} />;
+      case "enquiries": return <RequestManager kind="enquiry" rows={enquiries} setRows={setEnquiries} pushToast={pushToast} />;
+      case "demos": return <RequestManager kind="demo" rows={demos} setRows={setDemos} pushToast={pushToast} />;
+      case "broadband": return <RequestManager kind="broadband" rows={broadband} setRows={setBroadband} pushToast={pushToast} />;
+      case "contact": return <ContactSettings contact={contact} setContact={setContact} pushToast={pushToast} />;
+      case "social": return <SocialSettings social={social} setSocial={setSocial} pushToast={pushToast} />;
+      case "whatsapp": return <WhatsAppSettings whatsapp={whatsapp} setWhatsapp={setWhatsapp} pushToast={pushToast} />;
+      case "profile": return <AdminProfile admin={admin} setAdmin={setAdmin} pushToast={pushToast} onLogout={() => setAuthed(false)} />;
+      default: return null;
+    }
+  };
+
+  return (
+    <div className="kn-root" style={{ display: "flex", height: "100vh", overflow: "hidden" }}>
+      <Tokens />
+      <style>{`
+        @media (max-width: 860px){
+          .hide-mobile{ display:none !important; }
+          .hide-mobile-inline{ display:none !important; }
+          .quick-actions-grid{ grid-template-columns: repeat(2,1fr) !important; }
+          .dash-lower-grid{ grid-template-columns: 1fr !important; }
+        }
+        @media (min-width: 861px){
+          .show-mobile{ display:none !important; }
+        }
+      `}</style>
+      <Sidebar view={view} setView={(v) => { setView(v); setMobileOpen(false); }} collapsed={collapsed} mobileOpen={mobileOpen} closeMobile={() => setMobileOpen(false)} />
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0, overflow: "hidden" }}>
+        <Topbar title={PAGE_TITLES[view]} onMenuClick={() => setMobileOpen(true)} onToggleCollapse={() => setCollapsed(c => !c)} collapsed={collapsed} notifications={notifications} setNotifications={setNotifications} admin={admin} />
+        <div className="kn-scroll" style={{ flex: 1, overflowY: "auto", padding: 18 }}>
+          {renderView()}
+        </div>
+      </div>
+      <ToastStack toasts={toasts} />
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<KarNetAdmin />);
+</script>
+</body>
+</html>
